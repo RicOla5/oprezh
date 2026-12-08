@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import allQuestions from '../data/questions.json';
-import { pickDistinct } from '../engine/truefalse.js';
+import { pickDistinct, distinctCount } from '../engine/truefalse.js';
 
 // Kártyás gyakorló az igaz-hamis kérdésekből. Kérdésenként a böngészőben (localStorage) tároljuk,
 // hányszor találta el a felhasználó, és hányszor egymás után. Egy kártya akkor „megtanult”, ha
@@ -55,6 +55,7 @@ export default function Flashcards() {
   const [stats, setStats] = useState(loadStats);
   const [topic, setTopic] = useState(null); // null = az összes
   const [size, setSize] = useState(12);
+  const [onlyNew, setOnlyNew] = useState(false); // csak a még nem megtanult kártyák
   const [session, setSession] = useState(null); // {cards, answers: [], done}
 
   const progress = useMemo(() => {
@@ -88,8 +89,16 @@ export default function Flashcards() {
     });
   };
 
+  // A választott témakör kártyái; „csak nem megtanult” módban a megtanultak nélkül.
+  const pool = allQuestions.filter(
+    (q) => (!topic || q.topic === topic) && (!onlyNew || !isLearned(stats[q.id])),
+  );
+  // Ennyi kártya adható fel ismétlés nélkül (egy változatcsoportból egy).
+  const available = distinctCount(pool);
+
   const start = () => {
-    const pool = topic ? allQuestions.filter((q) => q.topic === topic) : allQuestions;
+    if (!available) return;
+    // Ha kevesebb kártya maradt, mint a beállított méret, a szakasz csak annyiból áll.
     const cards = pickDistinct(weightedOrder(pool, stats), size);
     setSession({ cards, answers: [], done: false });
   };
@@ -135,7 +144,7 @@ export default function Flashcards() {
             </div>
             <div className="chips">
               <button className={`chip ${topic === null ? 'on' : ''}`} onClick={() => setTopic(null)}>
-                Összes · {overall}%
+                Összes · {progress.learned}/{progress.total} · {overall}%
               </button>
               {topics.map((t) => {
                 const p = progress.byTopic[t.key];
@@ -145,7 +154,7 @@ export default function Flashcards() {
                     className={`chip ${topic === t.key ? 'on' : ''}`}
                     onClick={() => setTopic(t.key)}
                   >
-                    {t.label} · {pct(p.learned, p.total)}%
+                    {t.label} · {p.learned}/{p.total} · {pct(p.learned, p.total)}%
                   </button>
                 );
               })}
@@ -164,7 +173,20 @@ export default function Flashcards() {
             <strong>{size}</strong>
           </div>
           <div className="setup-row">
-            <button className="primary big" onClick={start}>
+            <label className="fc-only-new">
+              <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} />
+              Csak a még nem megtanult kártyák
+            </label>
+            {onlyNew && (
+              <span className="muted">
+                {available
+                  ? `${pool.length} kártya van hátra${available < size ? `, a szakasz ${available} kártyás lesz` : ''}.`
+                  : 'Ebben a témakörben már minden kártyát megtanultál.'}
+              </span>
+            )}
+          </div>
+          <div className="setup-row">
+            <button className="primary big" onClick={start} disabled={!available}>
               Szakasz indítása
             </button>
             <button className="tf clear" onClick={reset}>
@@ -217,7 +239,7 @@ export default function Flashcards() {
           })}
         </div>
         <div className="setup-row">
-          <button className="primary big" onClick={start}>
+          <button className="primary big" onClick={start} disabled={!available}>
             Következő szakasz
           </button>
           <button className="tf clear" onClick={() => setSession(null)}>

@@ -645,6 +645,8 @@ ol.fs-parts { list-style: decimal inside; }
 .fc-statement { font-size: 18px; line-height: 1.5; flex: 1; }
 .fc-buttons .tf { flex: 1; padding: 14px 20px; font-size: 16px; }
 .fc-card-stat { margin-top: 6px; font-size: 13px; }
+.fc-only-new { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.fc-only-new input { width: 18px; height: 18px; accent-color: var(--brand); }
 @media (max-width: 600px) {
   .fc-card { padding: 18px 14px; }
   .fc-statement { font-size: 16px; }

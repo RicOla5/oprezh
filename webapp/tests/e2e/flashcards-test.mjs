@@ -66,6 +66,47 @@ try {
   await page.click('text=Szakasz indítása');
   const topicLabel = (await page.textContent('.fc-card .review-topic')).trim();
   check(topicLabel.startsWith('Memória'), `témakörös szakasz: ${topicLabel}`);
+  await page.click('text=Szakasz megszakítása');
+
+  // „Csak a még nem megtanult kártyák”: a Memória témakörből 3 (különböző változatcsoportú)
+  // kártya kivételével mindent megtanultnak jelölünk, a szakasz így 3 kártyás.
+  const questions = JSON.parse(await readFile(new URL('../../src/data/questions.json', import.meta.url), 'utf8'));
+  const mem = questions.filter((q) => q.topicLabel.startsWith('Memória'));
+  const keep = new Set();
+  const keepIds = [];
+  for (const q of mem) {
+    const k = q.variantGroup ?? q.id;
+    if (keepIds.length < 3 && !keep.has(k)) {
+      keep.add(k);
+      keepIds.push(q.id);
+    }
+  }
+  const learned = Object.fromEntries(
+    mem.filter((q) => !keep.has(q.variantGroup ?? q.id)).map((q) => [q.id, { hits: 3, misses: 0, streak: 3 }]),
+  );
+  await page.evaluate((s) => localStorage.setItem('oprezh-flashcards-v1', JSON.stringify(s)), learned);
+  await page.reload();
+  await page.click('nav >> text=Kártyák');
+  const memChip = (await page.textContent('.chips >> text=/^Memória/')).trim();
+  const n = Object.keys(learned).length;
+  const wantChip = ` · ${n}/${mem.length} · ${Math.round((n / mem.length) * 100)}%`;
+  check(memChip.endsWith(wantChip), `témakör-számláló: ${memChip}`);
+  await page.click('.chips >> text=/^Memória/');
+  await page.check('.fc-only-new input');
+  await page.click('text=Szakasz indítása');
+  for (let i = 0; i < 3; i++) {
+    const counter = (await page.textContent('.quiz-bar')).trim();
+    if (!counter.includes(`${i + 1} / 3`)) check(false, `csak nem megtanult: számláló a ${i + 1}. kártyánál: ${counter}`);
+    await page.click('.fc-buttons >> text=IGAZ');
+  }
+  const shown = await page.locator('.review-item').count();
+  check(shown === 3, `csak nem megtanult: 3 kártyás szakasz (${shown})`);
+  // Pontosan a meghagyott (nem megtanult) kártyák kerültek-e a szakaszba: az állításszövegek összevetése.
+  const byId = new Map(questions.map((q) => [q.id, q]));
+  const want = new Set(keepIds.map((id) => byId.get(id).statement.trim()));
+  const got = new Set((await page.locator('.review-statement').allTextContents()).map((s) => s.trim()));
+  const same = want.size === got.size && [...want].every((s) => got.has(s));
+  check(same, `csak nem megtanult: a szakasz kártyái a meghagyottak (${keepIds.join(', ')})`);
 } finally {
   await browser.close();
   server.close();
