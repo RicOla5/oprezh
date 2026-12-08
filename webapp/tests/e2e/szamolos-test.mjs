@@ -52,7 +52,9 @@ async function home(page, tag) {
 
 // --- Ütemezés: 2025 ZH 1. kérdés ---
 async function enterTokens(page, seq) {
-  await page.click('.token-tool >> text=Törlés').catch(() => {});
+  // üres válasznál a gomb le van tiltva; a click ilyenkor 30 s-ig várna rá
+  const clear = page.locator('.token-tool', { hasText: 'Törlés' });
+  if (await clear.isEnabled()) await clear.click();
   for (const t of seq) await page.locator('.token-btn').getByText(t, { exact: true }).first().click();
 }
 async function scheduling(page, tag) {

@@ -311,7 +311,10 @@ async function checkSubtopic(page, sub, tag, { full }) {
   // „Lejátszás” léptet
   if (!(await stepperButton(page, 'Első').isDisabled())) await stepperButton(page, 'Első').click();
   await stepperButton(page, 'Lejátszás').click();
-  await page.waitForTimeout(1600);
+  // a lejátszás 1,2 s-onként lép (Stepper.jsx); az órát előretekerjük, hogy ne kelljen kivárni
+  await page.clock.runFor(1300);
+  await page.waitForFunction(() => !/^1\./.test(document.querySelector('.okt-step-count')?.textContent.trim() ?? ''),
+    null, { timeout: 3000 }).catch(() => {});
   const played = await stepCount(page);
   assert(played.index > 1, `${tag} ${sub.chip}: „Lejátszás” léptet (${played.index}. lépés)`);
   if (await stepperButton(page, 'Szünet').count()) await stepperButton(page, 'Szünet').click();
@@ -523,6 +526,7 @@ async function run(viewport, theme) {
   const tag = `${theme}-${viewport.width}`;
   const page = await browser.newPage({ viewport });
   await page.addInitScript((t) => localStorage.setItem('oprezh-theme', t), theme);
+  await page.clock.install(); // valós ütemben jár, de a „Lejátszás” próbája előretekerheti
   page.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${tag} console: ${m.text()}`); });
   await page.goto(BASE);
