@@ -202,17 +202,31 @@ export default function Flashcards() {
 
   if (done) {
     const hits = cards.filter((q, i) => answers[i] === q.answer).length;
+    // Az összesítő a hibás kártyákkal kezd; a sorszám a kártya szakaszbeli helye marad.
+    const order = cards
+      .map((q, i) => ({ q, i, ok: answers[i] === q.answer }))
+      .sort((a, b) => a.ok - b.ok || a.i - b.i);
+    const actions = (
+      <div className="setup-row">
+        <button className="primary big" onClick={start} disabled={!available}>
+          Következő szakasz
+        </button>
+        <button className="tf clear" onClick={() => setSession(null)}>
+          Vissza a kártyákhoz
+        </button>
+      </div>
+    );
     return (
       <div className="panel">
         <h1>Szakasz vége</h1>
+        {actions}
         <div className={`result-banner ${pct(hits, cards.length) >= 60 ? 'pass' : 'fail'}`}>
           <div className="result-score">
             {hits} / {cards.length} eltalálva ({pct(hits, cards.length)}%)
           </div>
         </div>
         <div className="review">
-          {cards.map((q, i) => {
-            const ok = answers[i] === q.answer;
+          {order.map(({ q, i, ok }) => {
             const s = stats[q.id];
             return (
               <div key={q.id} className={`review-item ${ok ? 'ok' : 'bad'}`}>
@@ -238,14 +252,7 @@ export default function Flashcards() {
             );
           })}
         </div>
-        <div className="setup-row">
-          <button className="primary big" onClick={start} disabled={!available}>
-            Következő szakasz
-          </button>
-          <button className="tf clear" onClick={() => setSession(null)}>
-            Vissza a kártyákhoz
-          </button>
-        </div>
+        {actions}
       </div>
     );
   }

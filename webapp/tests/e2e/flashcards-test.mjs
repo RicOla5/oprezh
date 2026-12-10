@@ -52,6 +52,10 @@ try {
   const items = await page.locator('.review-item').count();
   check(items === 10, `összesítő kártyánként (${items})`);
   const okCount = await page.locator('.review-item.ok').count();
+  const verdicts = await page.locator('.review-item').evaluateAll((els) => els.map((e) => e.classList.contains('ok')));
+  check(verdicts.every((v, i) => i === 0 || verdicts[i - 1] <= v), 'összesítő: a hibás kártyák vannak elöl');
+  const nextButtons = await page.locator('button:has-text("Következő szakasz")').count();
+  check(nextButtons === 2, `„Következő szakasz” gomb felül és alul is (${nextButtons})`);
   const stat = await page.locator('.fc-card-stat').first().textContent();
   check(/Eddig [01]× eltalálva/.test(stat), `kártyastatisztika: ${stat.trim()}`);
   await page.click('text=Vissza a kártyákhoz');
